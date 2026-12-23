@@ -190,8 +190,7 @@ export function estimateZipCount(request: EstimateRequest): EstimateResponse {
   const rawCapacity = targetBytes - perZipOverhead;
   const bytesCapacity = rawCapacity > 0 ? rawCapacity : 1;
   const logicalBytes = computeLogicalBytes(request.files, targetBytes);
-  const quotient = bytesCapacity > 0 ? logicalBytes / bytesCapacity : logicalBytes;
-  const zips = Math.max(1, Math.ceil(quotient));
+  const zips = rawCapacity > 0 ? Math.max(1, Math.ceil(logicalBytes / bytesCapacity)) : 1;
 
   const packing = estimatePacking(request.files, {
     maxZipSize: targetBytes,

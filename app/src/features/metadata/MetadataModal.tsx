@@ -86,10 +86,12 @@ export function MetadataModal({
   prefillKey
 }: MetadataModalProps) {
   const labelId = useId();
+  const rememberId = useId();
   const [submitted, setSubmitted] = useState(false);
   const artistPrefilledRef = useRef(false);
   const artistUrlPrefilledRef = useRef(false);
   const contactEmailPrefilledRef = useRef(false);
+  const attributionClearedRef = useRef(false);
   const prefillKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -98,6 +100,7 @@ export function MetadataModal({
       artistPrefilledRef.current = false;
       artistUrlPrefilledRef.current = false;
       contactEmailPrefilledRef.current = false;
+      attributionClearedRef.current = false;
     }
   }, [prefillKey]);
 
@@ -140,6 +143,12 @@ export function MetadataModal({
     }
     const suggestion = `${artist} — ${title}`;
     const current = draft.attribution.trim();
+    if (attributionClearedRef.current && !current) {
+      return;
+    }
+    if (current === suggestion && lastAutoAttribution === suggestion) {
+      return;
+    }
     if (!current || current === lastAutoAttribution) {
       onChange({ attribution: suggestion });
       onAutoAttributionChange(suggestion);
@@ -241,7 +250,10 @@ export function MetadataModal({
             <Field
               label={attributionLabel}
               value={draft.attribution}
-              onChange={(value) => onChange({ attribution: value })}
+              onChange={(value) => {
+                attributionClearedRef.current = value.trim().length === 0;
+                onChange({ attribution: value });
+              }}
             />
             <Field
               label={artistUrlLabel}
@@ -258,13 +270,13 @@ export function MetadataModal({
           </div>
           <div className="flex items-center gap-2">
             <input
-              id="remember-artist"
+              id={rememberId}
               type="checkbox"
               checked={rememberDefault}
               onChange={(event) => onRememberDefaultChange(event.target.checked)}
               className="h-4 w-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-400"
             />
-            <label htmlFor="remember-artist" className="text-sm text-slate-200">
+            <label htmlFor={rememberId} className="text-sm text-slate-200">
               {rememberLabel}
             </label>
           </div>

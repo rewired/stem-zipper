@@ -1,11 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZipFile } from 'yazl';
+import {
+  EST_LICENSE_BYTES,
+  EST_STAMP_BYTES,
+  EST_ZIP_OVERHEAD_BYTES
+} from '../../../common/packing/constants';
 import { createMetadataEntries, STAMP_FILENAME } from './metadata';
+
+const ZIP_OVERHEAD_BYTES = EST_ZIP_OVERHEAD_BYTES + EST_STAMP_BYTES + EST_LICENSE_BYTES;
 import {
   bestFitPack,
   expandFiles,
-  groupFilesByExtension,
   sniffFileKind,
   toMb
 } from './expandFiles';
@@ -34,10 +40,26 @@ async function createBrandedZip(
   }
 
   return new Promise((resolve, reject) => {
-    zip
-      .outputStream.pipe(fs.createWriteStream(zipPath))
-      .on('close', () => resolve(zipPath))
-      .on('error', reject);
+    const outStream = fs.createWriteStream(zipPath);
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      outStream.destroy();
+      reject(error);
+    };
+    zip.outputStream.on('error', fail);
+    outStream.on('error', fail);
+    outStream.on('close', () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve(zipPath);
+    });
+    zip.outputStream.pipe(outStream);
     zip.end();
   });
 }
@@ -50,31 +72,21 @@ function ensureFilesAvailable(files: SizedFile[]): void {
 
 async function collectGroups(context: PackStrategyContext): Promise<SizedFile[][]> {
   const { files, options, progress, emitToast } = context;
-  const maxSizeBytes = options.maxArchiveSizeMB * 1024 * 1024;
+  const rawMaxBytes = options.maxArchiveSizeMB * 1024 * 1024;
+  const maxSizeBytes = rawMaxBytes > ZIP_OVERHEAD_BYTES ? rawMaxBytes - ZIP_OVERHEAD_BYTES : rawMaxBytes;
   const splitThresholdBytes = options.splitStereoThresholdMB
     ? options.splitStereoThresholdMB * 1024 * 1024
     : undefined;
-  const grouped = groupFilesByExtension(files);
-  const orderedExtensions = Array.from(grouped.keys()).sort();
-  const collections: SizedFile[][] = [];
   const forcedSplitSet = options.splitStereoFiles ? new Set(options.splitStereoFiles) : undefined;
-
-  for (const extension of orderedExtensions) {
-    const filesForExtension = grouped.get(extension);
-    if (!filesForExtension || filesForExtension.length === 0) continue;
-    const expanded = await expandFiles(filesForExtension, {
-      maxSizeBytes,
-      splitThresholdBytes,
-      progress,
-      emitToast,
-      registerTempFile: context.registerTempFile,
-      forceSplit: forcedSplitSet
-    });
-    const packed = bestFitPack(expanded, maxSizeBytes);
-    collections.push(...packed);
-  }
-
-  return collections;
+  const expanded = await expandFiles(files, {
+    maxSizeBytes,
+    splitThresholdBytes,
+    progress,
+    emitToast,
+    registerTempFile: context.registerTempFile,
+    forceSplit: forcedSplitSet
+  });
+  return bestFitPack(expanded, maxSizeBytes);
 }
 
 async function runZipStrategy(context: PackStrategyContext): Promise<StrategyResult> {

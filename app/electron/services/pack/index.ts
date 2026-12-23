@@ -6,8 +6,8 @@ import { formatPathForDisplay } from '../../../common/paths';
 import type { EstimateFileKind } from '../../../common/packing/estimator';
 import {
   createSizedFile,
-  scanTargetFolder,
-  sniffFileKind,
+  scanTargetFolderAsync,
+  sniffFileKindAsync,
   toMb
 } from './expandFiles';
 import { createProgressReporter } from './progress';
@@ -36,7 +36,7 @@ function resolveAction(sizeBytes: number, extension: string, maxSizeBytes: numbe
 
 async function resolveSizedFiles(paths: string[], fallbackDir: string): Promise<SizedFile[]> {
   if (paths.length === 0) {
-    return scanTargetFolder(fallbackDir);
+    return scanTargetFolderAsync(fallbackDir);
   }
   const resolved: SizedFile[] = [];
   const seen = new Set<string>();
@@ -59,7 +59,7 @@ async function prepareFilesForStrategy(options: PackOptions): Promise<SizedFile[
 
 export async function analyzeFolder(folderPath: string, maxSizeMb: number): Promise<FileEntry[]> {
   const maxSizeBytes = maxSizeMb * 1024 * 1024;
-  const sizedFiles = scanTargetFolder(folderPath);
+  const sizedFiles = await scanTargetFolderAsync(folderPath);
   const entries: FileEntry[] = await Promise.all(
     sizedFiles.map(async (file) => {
       const action = resolveAction(file.size, file.extension, maxSizeBytes);
@@ -83,7 +83,7 @@ export async function analyzeFolder(folderPath: string, maxSizeMb: number): Prom
           console.warn('Audio probe failed during analysis', file.path, error);
         }
       }
-      const kind: EstimateFileKind = sniffFileKind(file);
+      const kind: EstimateFileKind = await sniffFileKindAsync(file);
       return {
         name: path.basename(file.path),
         sizeMb: toMb(file.size),

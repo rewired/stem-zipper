@@ -118,5 +118,7 @@
   "tooltip_unselectable": "{{reason}}",
   "pack_tooltip_unselectable": "{{reason}}",
   "pack_badge_split_mono": "Split Mono",
-  "pack_aria_label_badge_split_mono": "Split mono badge"
+  "pack_aria_label_badge_split_mono": "Split mono badge",
+  "info_source_code_label": "Broncode beschikbaar op:",
+  "info_music_credit_label": "Muziek door 7OOP3D op ccMixter:"
 }

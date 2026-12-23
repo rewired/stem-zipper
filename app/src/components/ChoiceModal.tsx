@@ -1,13 +1,14 @@
 import { useEffect, useId } from 'react';
 import type { ReactNode } from 'react';
 
-import { MaterialIcon } from './icons/MaterialIcon';
+import { MaterialIcon, type MaterialIconName } from './icons/MaterialIcon';
 
 interface ChoiceModalProps {
   title: string;
   text: ReactNode;
   primaryLabel: string;
   secondaryLabel: string;
+  primaryIcon?: MaterialIconName;
   onPrimary: () => void;
   onSecondary: () => void;
 }
@@ -17,6 +18,7 @@ export function ChoiceModal({
   text,
   primaryLabel,
   secondaryLabel,
+  primaryIcon = 'folder_open',
   onPrimary,
   onSecondary
 }: ChoiceModalProps) {
@@ -67,7 +69,7 @@ export function ChoiceModal({
             onClick={onPrimary}
             className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
           >
-            <MaterialIcon icon="folder_open" />
+            <MaterialIcon icon={primaryIcon} />
             {primaryLabel}
           </button>
         </div>

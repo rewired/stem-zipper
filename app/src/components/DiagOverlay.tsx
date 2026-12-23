@@ -33,7 +33,7 @@ export function DiagOverlay({ hasElectronAPI, hasRuntimeConfig, isDev }: Props) 
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {isDev ? (
               <>
-                <li>Run <span className="font-mono">pnpm run dev:start</span> from the <span className="font-mono">app</span> folder.</li>
+                <li>Run <span className="font-mono">pnpm run dev</span> from the repository root.</li>
                 <li>Ensure <span className="font-mono">electron/tsconfig.preload.json</span> compiles the preload to <span className="font-mono">dist-electron/preload</span>.</li>
               </>
             ) : (

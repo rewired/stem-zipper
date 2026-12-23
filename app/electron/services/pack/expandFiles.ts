@@ -42,6 +42,22 @@ export function scanTargetFolder(folderPath: string): SizedFile[] {
   return files;
 }
 
+export async function scanTargetFolderAsync(folderPath: string): Promise<SizedFile[]> {
+  const entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
+  const files: SizedFile[] = [];
+
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const extension = path.extname(entry.name).toLowerCase();
+    if (!isSupportedExtension(extension)) continue;
+    const absolutePath = path.join(folderPath, entry.name);
+    const stats = await fs.promises.stat(absolutePath);
+    files.push({ path: absolutePath, size: stats.size, extension });
+  }
+
+  return files;
+}
+
 export function groupFilesByExtension(files: SizedFile[]): Map<SupportedExtension, SizedFile[]> {
   const groups = new Map<SupportedExtension, SizedFile[]>();
   for (const file of files) {
@@ -164,57 +180,89 @@ const EXTENSION_KIND_MAP: Record<SupportedExtension, EstimateFileKind> = {
   '.wma': 'wma'
 };
 
+function detectKindFromHeader(
+  header: Buffer,
+  bytesRead: number,
+  extension: SupportedExtension
+): EstimateFileKind {
+  if (bytesRead <= 0) {
+    return EXTENSION_KIND_MAP[extension];
+  }
+
+  const signature = header.toString('ascii', 0, Math.min(bytesRead, HEADER_READ_BYTES));
+  if (signature.startsWith('RIFF') && header.toString('ascii', 8, 12) === 'WAVE') {
+    return 'wav';
+  }
+  if (signature.startsWith('ID3') || (header[0] === 0xff && (header[1] & 0xe0) === 0xe0)) {
+    return 'mp3';
+  }
+  if (signature.startsWith('OggS')) {
+    if (header.subarray(0, bytesRead).includes(OPUS_HEAD_SIGNATURE)) {
+      return 'opus';
+    }
+    return 'ogg';
+  }
+  if (bytesRead >= 4 && header.toString('ascii', 0, 4) === 'fLaC') {
+    return 'flac';
+  }
+  if (bytesRead >= 12 && header.toString('ascii', 0, 4) === 'FORM') {
+    const formType = header.toString('ascii', 8, 12);
+    if (formType === 'AIFF' || formType === 'AIFC') {
+      return 'aiff';
+    }
+  }
+  if (bytesRead >= 4 && header[0] === 0xff && (header[1] & 0xf6) === 0xf0) {
+    return 'aac';
+  }
+  if (bytesRead >= 12 && header.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = header.toString('ascii', 8, 12);
+    if (brand.startsWith('M4A') || brand.startsWith('isom') || brand.startsWith('mp42')) {
+      return 'm4a';
+    }
+  }
+  if (
+    bytesRead >= ASF_HEADER_GUID.length &&
+    ASF_HEADER_GUID.compare(header, 0, ASF_HEADER_GUID.length, 0, ASF_HEADER_GUID.length) === 0
+  ) {
+    return 'wma';
+  }
+  return EXTENSION_KIND_MAP[extension];
+}
+
 export function sniffFileKind(file: SizedFile): EstimateFileKind {
   let handle: number | undefined;
   try {
     handle = fs.openSync(file.path, 'r');
     const header = Buffer.alloc(HEADER_READ_BYTES);
     const bytesRead = fs.readSync(handle, header, 0, HEADER_READ_BYTES, 0);
-
-    if (bytesRead <= 0) {
-      return EXTENSION_KIND_MAP[file.extension];
-    }
-
-    const signature = header.toString('ascii', 0, Math.min(bytesRead, HEADER_READ_BYTES));
-    if (signature.startsWith('RIFF') && header.toString('ascii', 8, 12) === 'WAVE') {
-      return 'wav';
-    }
-    if (signature.startsWith('ID3') || (header[0] === 0xff && (header[1] & 0xe0) === 0xe0)) {
-      return 'mp3';
-    }
-    if (signature.startsWith('OggS')) {
-      if (header.subarray(0, bytesRead).includes(OPUS_HEAD_SIGNATURE)) {
-        return 'opus';
-      }
-      return 'ogg';
-    }
-    if (bytesRead >= 4 && header.toString('ascii', 0, 4) === 'fLaC') {
-      return 'flac';
-    }
-    if (bytesRead >= 12 && header.toString('ascii', 0, 4) === 'FORM') {
-      const formType = header.toString('ascii', 8, 12);
-      if (formType === 'AIFF' || formType === 'AIFC') {
-        return 'aiff';
-      }
-    }
-    if (bytesRead >= 4 && header[0] === 0xff && (header[1] & 0xf6) === 0xf0) {
-      return 'aac';
-    }
-    if (bytesRead >= 12 && header.toString('ascii', 4, 8) === 'ftyp') {
-      const brand = header.toString('ascii', 8, 12);
-      if (brand.startsWith('M4A') || brand.startsWith('isom') || brand.startsWith('mp42')) {
-        return 'm4a';
-      }
-    }
-    if (bytesRead >= ASF_HEADER_GUID.length && ASF_HEADER_GUID.compare(header, 0, ASF_HEADER_GUID.length, 0, ASF_HEADER_GUID.length) === 0) {
-      return 'wma';
-    }
+    return detectKindFromHeader(header, bytesRead, file.extension);
   } catch (error) {
     console.warn('Failed to sniff audio header for kind detection', file.path, error);
   } finally {
     if (handle !== undefined) {
       try {
         fs.closeSync(handle);
+      } catch (closeError) {
+        console.warn('Failed to close header sniff handle', file.path, closeError);
+      }
+    }
+  }
+  return EXTENSION_KIND_MAP[file.extension];
+}
+
+export async function sniffFileKindAsync(file: SizedFile): Promise<EstimateFileKind> {
+  let handle: fs.promises.FileHandle | undefined;
+  try {
+    handle = await fs.promises.open(file.path, 'r');
+    const header = Buffer.alloc(HEADER_READ_BYTES);
+    const { bytesRead } = await handle.read(header, 0, HEADER_READ_BYTES, 0);
+    return detectKindFromHeader(header, bytesRead, file.extension);
+  } catch (error) {
+    console.warn('Failed to sniff audio header for kind detection', file.path, error);
+  } finally {
+    if (handle !== undefined) {
+      try {
+        await handle.close();
       } catch (closeError) {
         console.warn('Failed to close header sniff handle', file.path, closeError);
       }

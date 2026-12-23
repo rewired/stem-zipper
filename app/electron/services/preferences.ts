@@ -23,7 +23,7 @@ type RawStoredPreferences = Partial<{
 let preferencesFilePath: string | null = null;
 let mutationQueue: Promise<void> = Promise.resolve();
 
-function sanitizeArtist(value: string | undefined): string | undefined {
+function sanitizeNonEmpty(value: string | undefined): string | undefined {
   if (typeof value !== 'string') {
     return undefined;
   }
@@ -31,13 +31,8 @@ function sanitizeArtist(value: string | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function sanitizeArtistUrl(value: string | undefined): string | undefined {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
+const sanitizeArtist = sanitizeNonEmpty;
+const sanitizeArtistUrl = sanitizeNonEmpty;
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(value);

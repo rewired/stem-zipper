@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type JSX, type MouseEvent } from 'react';
 import { formatMessage, tNS, type TranslationKey } from '@common/i18n';
 import type { PackMethod } from '@common/ipc';
 import { APP_VERSION } from '@common/version';
@@ -307,56 +307,47 @@ export function AppShell() {
   const hasElectronAPI = Boolean((window as unknown as { electronAPI?: unknown }).electronAPI);
   const hasRuntimeConfig = Boolean((window as unknown as { runtimeConfig?: unknown }).runtimeConfig);
 
-  const infoModalContent = useMemo(
-    () => (
+  const infoModalContent = useMemo(() => {
+    const openExternalLink = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      if (!window.electronAPI || typeof window.electronAPI.openExternal !== 'function') {
+        console.error('Failed to open external link: API not available');
+        return;
+      }
+      window.electronAPI.openExternal(href).catch((error: unknown) => {
+        console.error('Failed to open external link', error);
+      });
+    };
+    const linkClassName =
+      'text-blue-400 underline underline-offset-2 hover:text-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900';
+    return (
       <>
         <p>© 2025 Björn Ahlers — MIT License</p>
         <p className="mt-4">
-          Get the source code at:{' '}<br />
+          {t('info_source_code_label')}{' '}
+          <br />
           <a
             href="https://github.com/rewired/stem-zipper"
-            className="text-blue-400 underline underline-offset-2 hover:text-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
-            onClick={(event) => {
-              event.preventDefault();
-              if (!window.electronAPI || typeof window.electronAPI.openExternal !== 'function') {
-                console.error('Failed to open external link: API not available');
-                return;
-              }
-              window.electronAPI
-                .openExternal('https://github.com/rewired/stem-zipper')
-                .catch((error: unknown) => {
-                  console.error('Failed to open external link', error);
-                });
-            }}
+            className={linkClassName}
+            onClick={openExternalLink('https://github.com/rewired/stem-zipper')}
           >
             https://github.com/rewired/stem-zipper
           </a>
         </p>
         <p className="mt-4">
-          Music by 7OOP3D at ccMixter:{' '}<br />
+          {t('info_music_credit_label')}{' '}
+          <br />
           <a
             href="https://ccmixter.org/people/7OOP3D"
-            className="text-blue-400 underline underline-offset-2 hover:text-blue-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
-            onClick={(event) => {
-              event.preventDefault();
-              if (!window.electronAPI || typeof window.electronAPI.openExternal !== 'function') {
-                console.error('Failed to open external link: API not available');
-                return;
-              }
-              window.electronAPI
-                .openExternal('https://ccmixter.org/people/7OOP3D')
-                .catch((error: unknown) => {
-                  console.error('Failed to open external link', error);
-                });
-            }}
+            className={linkClassName}
+            onClick={openExternalLink('https://ccmixter.org/people/7OOP3D')}
           >
             https://ccmixter.org/people/7OOP3D
           </a>
         </p>
       </>
-    ),
-    []
-  );
+    );
+  }, [t]);
 
   return (
     <div
@@ -487,6 +478,7 @@ export function AppShell() {
           title={t('dialog_overwrite_title')}
           text={t('dialog_overwrite_text')}
           primaryLabel={t('common_ignore')}
+          primaryIcon="warning"
           secondaryLabel={t('common_cancel')}
           onPrimary={confirmOverwriteWarning}
           onSecondary={cancelOverwriteWarning}
@@ -497,6 +489,7 @@ export function AppShell() {
           title={t('dialog_overwrite_title')}
           text={t('dialog_overwrite_text')}
           primaryLabel={t('pack_action_start')}
+          primaryIcon="inventory_2"
           secondaryLabel={t('common_close')}
           onPrimary={confirmOverwriteAndPack}
           onSecondary={() => setIsOverwriteOpen(false)}

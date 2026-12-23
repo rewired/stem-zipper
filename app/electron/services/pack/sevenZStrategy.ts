@@ -108,6 +108,10 @@ export async function run7zWithProgress(
       if (trackForError) {
         onData = (chunk: Buffer) => {
           pending += chunk.toString();
+          const lastBreak = Math.max(pending.lastIndexOf('\n'), pending.lastIndexOf('\r'));
+          if (lastBreak >= 0) {
+            pending = pending.slice(lastBreak + 1);
+          }
         };
         stream.on('data', onData);
         cleanup.push(() => {
@@ -119,12 +123,9 @@ export async function run7zWithProgress(
       const reader = readline.createInterface({ input: stream, crlfDelay: Infinity });
       reader.on('line', (line) => handleLine(line, trackForError));
       if (trackForError) {
-        reader.on('line', () => {
-          pending = '';
-        });
         reader.once('close', () => {
           const remainder = pending.replace(/\r/g, '').trim();
-          if (remainder.length > 0) {
+          if (remainder.length > 0 && !nonProgressMessages.includes(remainder)) {
             nonProgressMessages.push(remainder);
           }
         });
@@ -181,28 +182,46 @@ async function removeExistingArchives(outputDir: string): Promise<void> {
   }
 }
 
+interface WrittenExtra {
+  path: string;
+  backup?: Buffer;
+}
+
 async function writeExtras(
   outputDir: string,
   entries: { name: string; content: string | Buffer }[],
   stamp: string
-): Promise<string[]> {
-  const written: string[] = [];
+): Promise<WrittenExtra[]> {
+  const written: WrittenExtra[] = [];
   const allEntries = [...entries, { name: STAMP_FILENAME, content: stamp }];
   for (const entry of allEntries) {
     const target = path.join(outputDir, entry.name);
+    let backup: Buffer | undefined;
+    try {
+      await fs.promises.access(target);
+      backup = await fs.promises.readFile(target);
+    } catch (error) {
+      if (!isErrnoException(error) || error.code !== 'ENOENT') {
+        throw error;
+      }
+    }
     const data = typeof entry.content === 'string' ? Buffer.from(entry.content, 'utf-8') : entry.content;
     await fs.promises.writeFile(target, data);
-    written.push(target);
+    written.push({ path: target, backup });
   }
   return written;
 }
 
-async function cleanupExtras(paths: string[]): Promise<void> {
+async function cleanupExtras(extras: WrittenExtra[]): Promise<void> {
   await Promise.all(
-    paths.map((filePath) =>
-      fs.promises
-        .unlink(filePath)
-        .catch((error) => console.warn('Failed to remove temporary 7z extra', filePath, error))
+    extras.map((extra) =>
+      extra.backup !== undefined
+        ? fs.promises
+            .writeFile(extra.path, extra.backup)
+            .catch((error) => console.warn('Failed to restore pre-existing file after 7z pack', extra.path, error))
+        : fs.promises
+            .unlink(extra.path)
+            .catch((error) => console.warn('Failed to remove temporary 7z extra', extra.path, error))
     )
   );
 }
@@ -307,7 +326,7 @@ export const sevenZSplitStrategy: PackStrategy = async (context) => {
     );
     const filesToPack = [
       ...stagedFiles,
-      ...writtenExtras.map((filePath) => path.basename(filePath))
+      ...writtenExtras.map((extra) => path.basename(extra.path))
     ];
     const args = [
       'a',

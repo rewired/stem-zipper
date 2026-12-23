@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.3]
+
+### Added
+- Automated GitHub Actions build and release pipeline for Windows, Linux, and macOS (arm64 & x64), including manual `workflow_dispatch` triggers and automatic GitHub Release creation on `v*` tags.
+- Async `scanTargetFolderAsync` and `sniffFileKindAsync` helpers for non-blocking folder analysis and packing in the Electron main process.
+- Localized info modal labels (`info_source_code_label`, `info_music_credit_label`) across all 19 supported locales.
+- Optional `primaryIcon` prop on `ChoiceModal` so overwrite and warning dialogs show context-appropriate icons.
+
+### Changed
+- Enabled Electron `sandbox: true` by passing runtime config via `additionalArguments` and removing runtime `require()` calls from the preload script.
+- Unified existing archive detection (`EXISTING_ARCHIVE_PATTERN`) across ZIP and 7z volumes and removed the duplicate native overwrite dialog in the main process.
+- Buffered stereo WAV channel splitting per chunk instead of writing sample-by-sample for significantly faster splitting.
+- Updated `zipStrategy` to account for ZIP/metadata overhead and pack across file extensions to match `packEstimator`.
+- Replaced version-pinned `.pnpm` paths in `electron-builder` `files` with hoisted `node_modules/<pkg>/**/*` entries.
+- Tightened production CSP to `connect-src 'self'` while keeping `localhost:5173` allowed only in Vite dev mode.
+- Added macOS (`darwin`) support and Windows `shell: true` handling to `app/scripts/package.cjs` and `app/scripts/dev.cjs`.
+- Scoped `collect-notices.mjs` traversal to skip `.pnpm`, symlinks, and deep recursion.
+
+### Fixed
+- Backed up and restored pre-existing files (`LICENSE.txt`, `ATTRIBUTION.txt`, `PACK-METADATA.json`, `_stem-zipper.txt`) during 7z packing instead of overwriting and deleting them.
+- Validated URL protocols (`http:`/`https:`) in `OPEN_EXTERNAL` and guarded `event.sender.send()` with `isDestroyed()`.
+- Attached error listeners to `zip.outputStream` as well as the output file stream in `zipStrategy`.
+- Fixed `stderr` line-buffering race in `run7zWithProgress()` that could drop trailing partial error text.
+- Prevented `estimateZipCount()` from returning huge archive counts when target size is at or below overhead.
+- Prevented `MetadataModal` from immediately refilling a deliberately cleared Attribution field and replaced hardcoded `remember-artist` DOM ID with `useId()`.
+- Bounded stereo WAV split reads to `stats.size - dataOffset` and fixed home-prefix boundary checking in `formatPathForDisplay`.
+- Removed redundant `key` prop in `FileRow`, redundant channel check in `packEstimator`, duplicate sanitizer in `preferences`, and outdated dev command hint in `DiagOverlay`.
+
 ## [1.0.2]
 
 ### Added

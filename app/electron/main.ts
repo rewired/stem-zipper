@@ -4,6 +4,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { analyzeFolder, createTestData, pack } from './services/pack';
 import { ensureValidMaxSize } from '../common/validation';
+import { EXISTING_ARCHIVE_PATTERN } from '../common/constants';
 import { formatPathForDisplay } from '../common/paths';
 import { IPC_CHANNELS } from '../common/ipc';
 import type {
@@ -136,7 +137,8 @@ async function createWindow(): Promise<void> {
       preload,
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false
+      sandbox: true,
+      additionalArguments: [`--stem-zipper-config=${JSON.stringify(config)}`]
     },
     title: `${formatMessage(config.locale, 'app_title')} ${APP_VERSION}`
   });
@@ -189,6 +191,17 @@ app.on('window-all-closed', () => {
   }
 });
 
+function safeSend(
+  sender: Electron.WebContents,
+  channel: string,
+  payload: unknown
+): void {
+  if (typeof sender.isDestroyed === 'function' && sender.isDestroyed()) {
+    return;
+  }
+  sender.send(channel, payload);
+}
+
 export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.SELECT_FOLDER, async () => {
     const config = getRuntimeConfig();
@@ -232,29 +245,6 @@ export function registerIpcHandlers(): void {
       throw new Error(friendly);
     }
     try {
-      const entries = await fs.promises.readdir(args.folderPath, { withFileTypes: true });
-      const existing = entries.filter((entry) => entry.isFile() && /^stems-.*\.(zip|7z(\.\d{3})?)$/i.test(entry.name));
-      if (existing.length > 0) {
-        const window = getWindow();
-        const { response } = await dialog.showMessageBox(window, {
-          type: 'warning',
-          buttons: [formatMessage(locale, 'pack_action_start'), formatMessage(locale, 'common_close')],
-          defaultId: 0,
-          cancelId: 1,
-          title: formatMessage(locale, 'dialog_overwrite_title'),
-          message: formatMessage(locale, 'dialog_overwrite_title'),
-          detail: formatMessage(locale, 'dialog_overwrite_text')
-        });
-        if (response !== 0) {
-          packInProgress = false;
-          return;
-        }
-      }
-    } catch (error) {
-      console.warn('Failed to check for existing archives before packing', error);
-    }
-
-    try {
       const result = await pack({
         options: {
           method: args.method ?? 'zip_best_fit',
@@ -267,13 +257,13 @@ export function registerIpcHandlers(): void {
           splitStereoFiles: Array.isArray(args.splitStereoFiles) ? args.splitStereoFiles : undefined
         },
         onProgress: (progress) => {
-          event.sender.send(IPC_CHANNELS.PACK_PROGRESS, progress);
+          safeSend(event.sender, IPC_CHANNELS.PACK_PROGRESS, progress);
         },
         emitStatus: (status) => {
-          event.sender.send(IPC_CHANNELS.PACK_STATUS, status);
+          safeSend(event.sender, IPC_CHANNELS.PACK_STATUS, status);
         }
       });
-      event.sender.send(IPC_CHANNELS.PACK_DONE, {
+      safeSend(event.sender, IPC_CHANNELS.PACK_DONE, {
         archives: result.archives.map((archivePath) => formatPathForDisplay(archivePath)),
         method: args.method ?? 'zip_best_fit'
       });
@@ -303,7 +293,7 @@ export function registerIpcHandlers(): void {
         errorMessage: friendlyMessage
       };
 
-      event.sender.send(IPC_CHANNELS.PACK_STATUS, {
+      safeSend(event.sender, IPC_CHANNELS.PACK_STATUS, {
         type: 'toast',
         toast: {
           id: 'pack',
@@ -314,13 +304,13 @@ export function registerIpcHandlers(): void {
         }
       });
 
-      event.sender.send(IPC_CHANNELS.PACK_STATUS, {
+      safeSend(event.sender, IPC_CHANNELS.PACK_STATUS, {
         type: 'progress',
         progress: progressPayload
       });
 
-      event.sender.send(IPC_CHANNELS.PACK_PROGRESS, progressPayload);
-      event.sender.send(IPC_CHANNELS.PACK_ERROR, { message: bodyMessage, code });
+      safeSend(event.sender, IPC_CHANNELS.PACK_PROGRESS, progressPayload);
+      safeSend(event.sender, IPC_CHANNELS.PACK_ERROR, { message: bodyMessage, code });
       console.error('Packing failed', error);
     } finally {
       packInProgress = false;
@@ -370,11 +360,22 @@ export function registerIpcHandlers(): void {
     return undefined;
   });
 
-  ipcMain.handle(IPC_CHANNELS.OPEN_EXTERNAL, async (_event, url: string) => {
-    if (typeof url !== 'string' || url.trim().length === 0) {
+  ipcMain.handle(IPC_CHANNELS.OPEN_EXTERNAL, async (_event, rawUrl: string) => {
+    if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
       return;
     }
-    await shell.openExternal(url);
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      console.warn('Rejected invalid external URL', rawUrl);
+      return;
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      console.warn('Rejected disallowed external URL protocol', parsed.protocol);
+      return;
+    }
+    await shell.openExternal(parsed.toString());
   });
 
   ipcMain.handle(IPC_CHANNELS.OPEN_PATH, async (_event, targetPath: string) => {
@@ -402,7 +403,7 @@ export function registerIpcHandlers(): void {
       const files = entries
         .filter((e) => e.isFile())
         .map((e) => e.name)
-        .filter((name) => /^stems-.*\.zip$/i.test(name));
+        .filter((name) => EXISTING_ARCHIVE_PATTERN.test(name));
       const preview = files.slice(0, 10);
       return { count: files.length, files: preview };
     } catch (error) {

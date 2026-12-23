@@ -10,14 +10,18 @@ async function ensureDir(p) {
   await fs.mkdir(p, { recursive: true });
 }
 
-async function* walk(dir) {
+async function* walk(dir, depth = 0) {
+  if (depth > 4) {
+    return;
+  }
   const entries = await fs.readdir(dir, { withFileTypes: true });
   for (const e of entries) {
+    if (e.isSymbolicLink()) continue;
     const fp = path.join(dir, e.name);
     if (e.isDirectory()) {
-      // Skip big folders we don't need to traverse deeply
-      if (e.name === ".cache") continue;
-      yield* walk(fp);
+      // Skip big internal folders we don't need to traverse deeply
+      if (e.name === ".cache" || e.name === ".pnpm") continue;
+      yield* walk(fp, depth + 1);
     } else {
       yield fp;
     }

@@ -33,7 +33,7 @@ export function FileRow({
   const checkboxTitle = file.suggest_split_mono ? splitMonoHint : undefined;
 
   return (
-    <tr className={rowClass} key={file.id} aria-disabled={!file.selectable}>
+    <tr className={rowClass} aria-disabled={!file.selectable}>
       <td className="w-12 px-4 py-3">
         <div className="flex justify-center">
           <input

@@ -216,7 +216,8 @@ function runDevServer(locale, passthroughArgs) {
   const { command, args } = resolvePnpmInvocation(concurrentlyArgs);
   const child = spawn(command, args, {
     stdio: 'inherit',
-    env: process.env
+    env: process.env,
+    shell: process.platform === 'win32' && command.endsWith('.cmd')
   });
 
   child.on('error', (error) => {

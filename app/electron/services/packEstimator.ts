@@ -79,9 +79,6 @@ function resolveSplitCandidate(file: PackingPlanRequest['files'][number], capaci
     return null;
   }
   const channels = typeof file.num_channels === 'number' ? file.num_channels : file.stereo ? 2 : undefined;
-  if (!channels || channels < 2) {
-    return null;
-  }
   if (channels !== 2) {
     return null;
   }

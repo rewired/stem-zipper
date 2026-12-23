@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AnalyzeResponse,
+  IpcChannel,
   PackErrorPayload,
   PackProgress,
   PackRequest,
@@ -12,21 +13,53 @@ import type {
   UserPrefsResponse,
   UserPrefsSet
 } from '../common/ipc';
-import { IPC_CHANNELS } from '../common/ipc';
+import type { IPC_CHANNELS as MainIpcChannels } from '../common/ipc';
 import type { RuntimeConfig } from '../common/runtime';
-import { resolveLocale } from '../common/i18n';
 import type { EstimateRequest, EstimateResponse } from '../common/packing/estimator';
 import type { PackingPlanRequest, PackingPlanResponse } from '../common/ipc/contracts';
+
+// Mirror IPC channel strings without runtime require() so the preload works with sandbox: true.
+const IPC_CHANNELS = {
+  SELECT_FOLDER: 'dialog:select-folder',
+  ANALYZE_FOLDER: 'analyze-folder',
+  PACK_FOLDER: 'pack-folder',
+  PACK_PROGRESS: 'pack-progress',
+  PACK_STATUS: 'pack-status',
+  PACK_DONE: 'pack-done',
+  PACK_ERROR: 'pack-error',
+  CREATE_TESTDATA: 'create-testdata',
+  OPEN_EXTERNAL: 'open-external',
+  OPEN_PATH: 'open-path',
+  CHECK_EXISTING_ZIPS: 'check-existing-zips',
+  ESTIMATE: 'estimator:estimate',
+  ESTIMATE_PLAN: 'estimator:plan',
+  PREFS_GET: 'prefs:get',
+  PREFS_SET: 'prefs:set',
+  PREFS_ADD_RECENT: 'prefs:addRecent'
+} as const satisfies Record<keyof typeof MainIpcChannels, IpcChannel>;
 
 type ProgressListener = (progress: PackProgress) => void;
 type ResultListener = (result: PackResult) => void;
 type ErrorListener = (error: PackErrorPayload) => void;
 
-const runtimeConfig: RuntimeConfig = {
-  locale: resolveLocale(process.env.STEM_ZIPPER_LANG, process.env.LC_ALL, process.env.LANG),
-  devMode:
-    process.env.STEM_ZIPPER_DEV_MODE === '1' || Boolean(process.env.VITE_DEV_SERVER_URL)
-};
+const CONFIG_ARG_PREFIX = '--stem-zipper-config=';
+
+function readRuntimeConfigFromArgs(): RuntimeConfig {
+  const arg = process.argv.find((entry) => entry.startsWith(CONFIG_ARG_PREFIX));
+  if (arg) {
+    try {
+      const parsed = JSON.parse(arg.slice(CONFIG_ARG_PREFIX.length)) as Partial<RuntimeConfig>;
+      if (parsed && typeof parsed.locale === 'string' && typeof parsed.devMode === 'boolean') {
+        return { locale: parsed.locale, devMode: parsed.devMode };
+      }
+    } catch {
+      // Fall back to safe defaults below when argument parsing fails.
+    }
+  }
+  return { locale: 'en', devMode: false };
+}
+
+const runtimeConfig: RuntimeConfig = readRuntimeConfigFromArgs();
 
 contextBridge.exposeInMainWorld('runtimeConfig', runtimeConfig);
 

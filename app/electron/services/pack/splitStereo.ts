@@ -76,7 +76,8 @@ export async function splitStereoWav(
   const bytesPerSample = Math.ceil(bitsPerSample / 8);
   const dataOffset = typeof probe.data_offset === 'number' ? probe.data_offset : DEFAULT_HEADER_BYTES;
   const headerBytes = typeof probe.header_bytes === 'number' ? probe.header_bytes : DEFAULT_HEADER_BYTES;
-  const dataBytes = Math.max(0, stats.size - headerBytes);
+  const maxReadableBytes = Math.max(0, stats.size - dataOffset);
+  const dataBytes = Math.min(maxReadableBytes, Math.max(0, stats.size - headerBytes));
   const frameSize = bytesPerSample * 2;
   const frameCount = Math.floor(dataBytes / frameSize);
   if (frameCount === 0) {
@@ -138,18 +139,26 @@ export async function splitStereoWav(
         const usableLength = Math.floor(combined.length / frameSize) * frameSize;
         remainder = combined.subarray(usableLength);
 
-        for (let offset = 0; offset < usableLength; offset += frameSize) {
-          const leftSample = combined.subarray(offset, offset + bytesPerSample);
-          const rightSample = combined.subarray(offset + bytesPerSample, offset + frameSize);
+        const frameCountInChunk = usableLength / frameSize;
+        if (frameCountInChunk > 0) {
+          const leftChunk = Buffer.allocUnsafe(frameCountInChunk * bytesPerSample);
+          const rightChunk = Buffer.allocUnsafe(frameCountInChunk * bytesPerSample);
 
-          if (!leftStream.write(leftSample)) {
+          for (let frame = 0; frame < frameCountInChunk; frame += 1) {
+            const srcOffset = frame * frameSize;
+            const dstOffset = frame * bytesPerSample;
+            combined.copy(leftChunk, dstOffset, srcOffset, srcOffset + bytesPerSample);
+            combined.copy(rightChunk, dstOffset, srcOffset + bytesPerSample, srcOffset + frameSize);
+          }
+
+          if (!leftStream.write(leftChunk)) {
             await once(leftStream, 'drain');
           }
-          if (!rightStream.write(rightSample)) {
+          if (!rightStream.write(rightChunk)) {
             await once(rightStream, 'drain');
           }
         }
-        framesProcessed += usableLength / frameSize;
+        framesProcessed += frameCountInChunk;
         emitProgress();
       };
 

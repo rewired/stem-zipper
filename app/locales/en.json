@@ -118,5 +118,7 @@
   "pack_error_generic": "Packing failed: {{message}}",
   "pack_error_unknown": "Packing failed due to an unknown error.",
   "pack_badge_split_mono": "Split Mono",
-  "pack_aria_label_badge_split_mono": "Split mono badge"
+  "pack_aria_label_badge_split_mono": "Split mono badge",
+  "info_source_code_label": "Get the source code at:",
+  "info_music_credit_label": "Music by 7OOP3D at ccMixter:"
 }
