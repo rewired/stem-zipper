@@ -78,6 +78,7 @@
   "build": {
     "appId": "rewired.stemzipper",
     "productName": "Stem ZIPper",
+    "electronVersion": "28.3.3",
     "directories": {
       "output": "release"
     },
