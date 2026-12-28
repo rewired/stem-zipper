@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.4]
+
+### Fixed
+- Moved `node-linker=hoisted` to the repository root `.npmrc` so fresh workspace installs (locally and in GitHub Actions) hoist dependencies consistently without `.pnpm` symlinks or `.ignored_*` leftovers.
+- Moved `electron` and `esbuild` from `ignoredBuiltDependencies` to `onlyBuiltDependencies` in `pnpm-workspace.yaml` so their postinstall scripts run cleanly on fresh installs.
+- Updated `electron-builder` `files` entries in `app/package.json` to copy hoisted runtime packages from `../node_modules/<pkg>` without version-pinned `.pnpm` paths.
+
 ## [1.0.3]
 
 ### Added

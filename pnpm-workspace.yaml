@@ -1,9 +1,7 @@
 packages:
   - app
 
-ignoredBuiltDependencies:
+onlyBuiltDependencies:
   - electron
   - esbuild
-
-onlyBuiltDependencies:
   - sharp

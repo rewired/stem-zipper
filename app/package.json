@@ -1,6 +1,6 @@
 {
   "name": "stem-zipper-electron",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Electron desktop app for preparing ccMixter-ready stem ZIP archives.",
   "author": "Björn Ahlers",
   "private": true,
@@ -85,15 +85,69 @@
       "dist-electron/**/*",
       "dist-renderer/**/*",
       "package.json",
-      "node_modules/buffer-crc32/**/*",
-      "node_modules/clsx/**/*",
-      "node_modules/js-tokens/**/*",
-      "node_modules/loose-envify/**/*",
-      "node_modules/react-dom/**/*",
-      "node_modules/react/**/*",
-      "node_modules/scheduler/**/*",
-      "node_modules/wavefile/**/*",
-      "node_modules/yazl/**/*"
+      {
+        "from": "../node_modules/buffer-crc32",
+        "to": "node_modules/buffer-crc32",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/clsx",
+        "to": "node_modules/clsx",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/js-tokens",
+        "to": "node_modules/js-tokens",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/loose-envify",
+        "to": "node_modules/loose-envify",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/react-dom",
+        "to": "node_modules/react-dom",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/react",
+        "to": "node_modules/react",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/scheduler",
+        "to": "node_modules/scheduler",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/wavefile",
+        "to": "node_modules/wavefile",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../node_modules/yazl",
+        "to": "node_modules/yazl",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "extraMetadata": {
       "main": "dist-electron/main/electron/main.js"
